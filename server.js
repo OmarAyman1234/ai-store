@@ -1,0 +1,23 @@
+import express from 'express';
+import { connectDB } from './config/db.js';
+import { logger } from './utils/logger.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { requestLogger } from './middleware/requestLogger.js';
+
+const app = express();
+app.use(express.json());
+app.use(requestLogger);
+
+process.loadEnvFile();
+
+app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+    connectDB();
+    console.log(`App started on port ${PORT}`)
+    logger.info(`App started on port ${PORT}`)
+});
