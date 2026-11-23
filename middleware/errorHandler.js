@@ -5,12 +5,26 @@ export function notFoundHandler(req, res, next) {
     next(new AppError(`Route ${req.method} ${req.originalUrl} not found`, 400));
 }
 
+function toAppError(err) {
+    if (err instanceof AppError) return err;
+
+    if (err.name === "ValidationError") // Mongoose rules (minlength, enum, a validator)
+        return new AppError(Object.values(err.errors).map((e) => e.message).join(", "), 400);
+
+    if (err.code === 11000) // duplicate value in a unique field
+        return new AppError(`${Object.keys(err.keyValue)[0]} already exists`, 409);
+
+    return null;
+}
+
 export function errorHandler(err, req, res, next) {
-    if(err instanceof AppError) {
-        logger.warn({ status: err.statusCode }, err.message);
-        return res.status(err.statusCode).json({ error: err.message });
+    const appError = toAppError(err);
+
+    if (appError) {
+        logger.warn({ status: appError.statusCode }, appError.message);
+        return res.status(appError.statusCode).json({ error: appError.message });
     }
 
-    logger.error({ err }, "Unhandled Error");
+    logger.error({ err }, "Unhandled error");
     res.status(500).json({ error: "Something went wrong" });
 }
