@@ -1,6 +1,7 @@
 import { User } from "../models/User.js";
 import { AppError } from "../utils/AppError.js";
 import jwt from "jsonwebtoken";
+import { generateToken } from "../utils/jwt.js";
 
 const register = async (req, res) => {
     const { username, password } = req.body;
@@ -36,14 +37,17 @@ const login = async (req, res) => {
         username: user.username,
         role: user.role
     }
-
-    const token = jwt.sign(
-        payload,
-        process.env.JWT_SECRET,
-        { expiresIn: '2h' }
-    )
+    const token = generateToken(payload, '2h')
 
     res.status(200).json({ token, message: `User ${username} logged in successfully.`});
 }
 
-export default { login, register }
+const getAuthUser = async (req, res) => {
+    const userId = req.user.id;
+    const user = await User.findOne({ _id: userId });
+    if(!user) {
+        throw new AppError("Unauthorized", 401)
+    }
+    res.status(200).json({ user, message: `User ${user.username} retreived successfully.`});
+}
+export default { login, register, getAuthUser }
