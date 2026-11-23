@@ -1,0 +1,25 @@
+import { AppError } from "../utils/AppError.js";
+import { verifyToken } from "../utils/jwt.js";
+
+const authUser = async (req, res, next) => {
+    const authHeader = req.headers.authorization;
+
+    if(!authHeader)
+        return next(new AppError('Unauthorized!', 401));
+
+    const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+    if(!match) {
+        return next(new AppError('Unauthorized!', 401));
+    }
+
+    const decoded = verifyToken(match[1]);
+
+    req.user = {
+        id: decoded.id,
+        username: decoded.username
+    }
+    
+    next();
+}
+
+export default { authUser };
