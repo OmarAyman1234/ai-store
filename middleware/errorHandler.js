@@ -2,7 +2,7 @@ import { AppError } from "../utils/AppError.js";
 import { logger } from "../utils/logger.js";
 
 export function notFoundHandler(req, res, next) {
-    next(new AppError(`Route ${req.method} ${req.originalUrl} not found`, 400));
+    next(new AppError(`Route ${req.method} ${req.originalUrl} not found`, 404));
 }
 
 function toAppError(err) {
@@ -13,6 +13,12 @@ function toAppError(err) {
 
     if (err.code === 11000) // duplicate value in a unique field
         return new AppError(`${Object.keys(err.keyValue)[0]} already exists`, 409);
+
+    if (err.name === "TokenExpiredError")
+        return new AppError("You need to login again!", 401);
+
+    if (err.name === "JsonWebTokenError")
+        return new AppError("Unauthorized!", 401);
 
     return null;
 }
