@@ -1,18 +1,16 @@
 import { User } from "../models/User.js";
 import { AppError } from "../utils/AppError.js";
-import jwt from "jsonwebtoken";
 import { generateToken } from "../utils/jwt.js";
 
 const register = async (req, res) => {
-    const { username, password } = req.body;
-    const modifiedUsername = username.toLowerCase().trim();
-    const userExists = await User.findOne({ username: modifiedUsername });
+    const { username, password } = req.validated.body;
+    const userExists = await User.findOne({ username });
     if(userExists) {
-        throw new AppError(`Username ${modifiedUsername} already exists, try another one.`, 409);
+        throw new AppError(`Username ${username} already exists, try another one.`, 409);
     }
 
     const user = new User({
-        username, // no need to put the modified, as in the schema its already made lowercase and trimmed
+        username,
         password,
     });
     await user.save();
@@ -20,7 +18,7 @@ const register = async (req, res) => {
 }
 
 const login = async (req, res) => {
-    const { username, password } = req.body;
+    const { username, password } = req.validated.body;
 
     const user = await User.findOne({ username: username.toLowerCase().trim() }).select("+password");
     if(!user) {
