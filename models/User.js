@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 const userSchema = new mongoose.Schema({
     username: {
         type: String,
-        required: true,
+        required: [true, "Username is required"],
         lowercase: true,
         unique: true,
         trim: true,
@@ -18,8 +18,8 @@ const userSchema = new mongoose.Schema({
     },
     password: {
         type: String,
-        required: true,
-        minLength: 6,
+        required: [true, "Password is required"],
+        minLength: [6, "Password should be at least 6 characters long."],
         select: false
     },
     role: { 
