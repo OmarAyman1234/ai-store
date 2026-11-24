@@ -13,10 +13,14 @@ const authUser = async (req, res, next) => {
     }
 
     const decoded = verifyToken(match[1]);
+    if(!decoded) {
+        return next(new AppError('Unauthorized!', 401))
+    }
 
     req.user = {
         id: decoded.id,
-        username: decoded.username
+        username: decoded.username,
+        role: decoded.role
     }
     
     next();
