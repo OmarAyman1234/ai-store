@@ -5,14 +5,16 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { requestLogger } from './middleware/requestLogger.js';
 
 import authRoutes from './routes/authRoutes.js'
+import productsRoutes from './routes/productRoutes.js';
+
 const app = express();
 app.use(express.json());
 app.use(requestLogger);
 
 process.loadEnvFile();
 
-app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 app.use('/api/auth', authRoutes);
+app.use('/api/products', productsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
