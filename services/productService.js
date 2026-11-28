@@ -14,7 +14,7 @@ export const listProducts = async (filter = {}, page = 1, limit = 10) => {
         .populate({
             path: "category",
             select: "name",
-            match: { isDeleted: false }
+            match: { isDeleted: false } // populate cat if not deleted, else don't populate it bec it is null
         });   
 
     const totalProducts = await Product.countDocuments(filter);  
@@ -26,3 +26,11 @@ export const listProducts = async (filter = {}, page = 1, limit = 10) => {
     }
 }
 
+export const listSingleProduct = async (id, filter = {}) => {
+    return Product.findOne({ _id: id, ...filter })
+        .populate({
+            path: "category",
+            select: "name",
+            match: { isDeleted: false }
+        });
+}

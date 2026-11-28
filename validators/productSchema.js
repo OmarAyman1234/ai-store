@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import mongoose from "mongoose";
 
-export const querySchema = z.object({
+export const getProductsQuery = z.object({
     query: z.object({
         page: z.coerce.number()
             .int("Must be a whole number")
@@ -13,5 +14,14 @@ export const querySchema = z.object({
             .min(1, "Number must be at least one")
             .max(50, "Value is too high!")
             .default(10)
+    }).strict()
+})
+
+export const getSingleProductParams = z.object({
+    params: z.object({
+        id: z.string().refine(
+                (val) => mongoose.Types.ObjectId.isValid(val),
+                { message: "Invalid ID format" }
+            ),
     }).strict()
 })

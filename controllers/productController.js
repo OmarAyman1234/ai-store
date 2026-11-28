@@ -1,4 +1,4 @@
-import { listProducts } from "../services/productService.js";
+import { listProducts, listSingleProduct } from "../services/productService.js";
 import { AppError } from "../utils/AppError.js";
 
 const handleListing = (filter) => async (req, res) => {
@@ -20,3 +20,19 @@ const handleListing = (filter) => async (req, res) => {
 }
 export const getProductsUser = handleListing({ isDeleted: false });
 export const getProductsAdmin = handleListing({})
+
+const handleSingleProduct = (filter) => async (req, res) => {
+    const prodId = req.validated.params.id;
+    const product = await listSingleProduct(prodId, filter);
+
+    if(!product) {
+        throw new AppError("Product not found", 404);
+    }
+
+    res.status(200).json({
+        message: "Product retrieved successfully" ,
+        product
+    })
+}
+export const getSingleProductUser = handleSingleProduct({ isDeleted: false })
+export const getSingleProductAdmin = handleSingleProduct({})
