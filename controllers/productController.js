@@ -36,3 +36,20 @@ const handleSingleProduct = (filter) => async (req, res) => {
 }
 export const getSingleProductUser = handleSingleProduct({ isDeleted: false })
 export const getSingleProductAdmin = handleSingleProduct({})
+
+
+const handleSearchingProducts = (filter) => async (req, res) => {
+    const { q, page, limit } = req.validated.query
+    const result = await listProducts(filter, page, limit, q);
+
+    if(result.products.length === 0) {
+        throw new AppError(`No products match "${q}"`, 404);
+    }
+
+    res.status(200).json({ 
+        message: `${result.products.length} product(s) retrieved successfully.`,
+        ...result
+    })
+}
+export const searchProductsUser = handleSearchingProducts({ isDeleted: false })
+export const searchProductsAdmin = handleSearchingProducts({});
