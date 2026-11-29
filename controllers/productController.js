@@ -1,6 +1,11 @@
 import { listProducts, listSingleProduct } from "../services/productService.js";
 import { AppError } from "../utils/AppError.js";
 
+const PRODUCT_FILTERS = {
+    user: { isDeleted: false },
+    admin: {}
+};
+
 const handleListing = (filter) => async (req, res) => {
     const { page, limit } = req.validated.query;
 
@@ -18,8 +23,8 @@ const handleListing = (filter) => async (req, res) => {
     })
 
 }
-export const getProductsUser = handleListing({ isDeleted: false });
-export const getProductsAdmin = handleListing({})
+export const getProductsUser = handleListing(PRODUCT_FILTERS.user);
+export const getProductsAdmin = handleListing(PRODUCT_FILTERS.admin);
 
 const handleSingleProduct = (filter) => async (req, res) => {
     const prodId = req.validated.params.id;
@@ -34,8 +39,8 @@ const handleSingleProduct = (filter) => async (req, res) => {
         product
     })
 }
-export const getSingleProductUser = handleSingleProduct({ isDeleted: false })
-export const getSingleProductAdmin = handleSingleProduct({})
+export const getSingleProductUser = handleSingleProduct(PRODUCT_FILTERS.user)
+export const getSingleProductAdmin = handleSingleProduct(PRODUCT_FILTERS.admin)
 
 
 const handleSearchingProducts = (filter) => async (req, res) => {
@@ -51,5 +56,5 @@ const handleSearchingProducts = (filter) => async (req, res) => {
         ...result
     })
 }
-export const searchProductsUser = handleSearchingProducts({ isDeleted: false })
-export const searchProductsAdmin = handleSearchingProducts({});
+export const searchProductsUser = handleSearchingProducts(PRODUCT_FILTERS.user)
+export const searchProductsAdmin = handleSearchingProducts(PRODUCT_FILTERS.admin);
