@@ -6,6 +6,7 @@ import { requestLogger } from './middleware/requestLogger.js';
 
 import authRoutes from './routes/authRoutes.js'
 import productsRoutes from './routes/productRoutes.js';
+import orderRoutes from './routes/orderRoutes.js';
 
 const app = express();
 app.use(express.json());
@@ -15,6 +16,7 @@ process.loadEnvFile();
 
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productsRoutes);
+app.use('/api/orders', orderRoutes)
 
 app.use(notFoundHandler);
 app.use(errorHandler);
