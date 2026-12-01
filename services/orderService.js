@@ -53,3 +53,21 @@ export const createOrderSvc = async (userId, items) => {
         await session.endSession();
     }
 }
+
+export const getUserOrdersSvc = async (userId) => {
+    const orders = await Order.find({ user: userId })
+        .sort({ createdAt: -1 })
+        .populate("products.product", "name");
+
+    return orders;
+}
+
+export const getSingleOrderSvc = async (orderId, userId) => {
+    const order = await Order.findOne({ _id: orderId, user: userId })
+        .populate("products.product", "name");
+
+    if(!order) {
+        throw new AppError("Order not found", 404);
+    }
+    return order;
+}

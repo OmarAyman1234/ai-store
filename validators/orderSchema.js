@@ -16,3 +16,12 @@ export const createOrderSchema = z.object({
         ).min(1, "Order must contain at least one product")
     }).strict()
 })
+
+export const getSingleOrderSchema = z.object({
+    params: z.object({
+        orderId: z.string().refine(
+            (val) => mongoose.Types.ObjectId.isValid(val),
+            { message: "Invalid ID format for order id"}
+        ),
+    })
+})
