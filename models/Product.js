@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { normalizeText } from '../utils/normalizeText.js';
 
 const productSchema = new mongoose.Schema({
     name: {
@@ -20,7 +21,7 @@ const productSchema = new mongoose.Schema({
         default: null // uncategorized
     },
     keywords: {
-        type: [{ type: String, trim: true, lowercase: true }],
+        type: [{ type: String, trim: true, lowercase: true, set: normalizeText }],
         default: [],
         validate: {
             validator: (arr) => arr.every((k) => k.length > 0),

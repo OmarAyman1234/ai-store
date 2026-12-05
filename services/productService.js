@@ -3,6 +3,7 @@ import { Product } from "../models/Product.js";
 import { Category } from "../models/Category.js";
 
 import { buildPagination } from "../utils/buildPagination.js";
+import { normalizeText } from "../utils/normalizeText.js";
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -33,6 +34,7 @@ export const listProducts = async (filter = {}, page = 1, limit = 10, q = "") =>
     if(!q) {
         return runListing(filter, page, limit); //normal listing
     }
+    q = normalizeText(q);
 
     const searchFilter = {
         ...filter,
