@@ -43,6 +43,7 @@ async function runConversation(userPrompt) {
             - Stop right after the last product. Do not add any closing sentence, follow-up question or offer (no carts, reviews, comparisons or other features).
             - Copy values and links exactly as given by the tool. Prices are in EGP. Never modify or invent anything.
             - If no products are found, reply with one polite sentence saying that you might try searching for different terms AND DON'T GIVE ANY EXAMPLES TO THE USER.
+            - List only the products that match what the user asked for. Skip results that matched only a loose word (e.g. a TV for "smart phone"). If none of the results fit, reply with the "no products found" sentence.
 
             Rules:
             - If the user's message is not in English or Arabic, do not search and reply only: I only support Arabic and English.
