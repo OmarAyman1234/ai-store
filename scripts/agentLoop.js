@@ -1,8 +1,12 @@
 process.loadEnvFile();
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path"
 import { connectDB } from "../config/db.js"
 import Groq from "groq-sdk";
 import { listProducts } from "../services/productService.js";
+
+const LOG_FILE = fileURLToPath(new URL("../logs/prompt-logs.jsonl", import.meta.url));
 
 await connectDB();
 
@@ -143,5 +147,10 @@ async function runConversation(userPrompt) {
 // user prompt in terminal
 runConversation(process.argv[2]).then((result) => {
     console.log(result)
-    fs.writeFileSync("logs/prompt-logs.txt", `${process.argv[2]}: ${result}`, "utf8")
+    fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
+    fs.appendFileSync(
+        LOG_FILE,
+        JSON.stringify({ userQuery: process.argv[2], modelRes: result }) + "\n",
+        "utf8"
+    );
 });
