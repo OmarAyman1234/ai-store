@@ -1,8 +1,6 @@
 # AI Store
 
-A Node.js / Express / MongoDB backend for an online store (users, products, orders). The long-term goal is to put an AI shopping assistant (Groq, tool calling) on top of it, so people can ask things like "Is this available?" or "Order 2 of this" in plain language. The store itself is built first, with no AI, and tested through Postman or the terminal.
-
-> **Status:** auth, products (browse and search) and orders (create, list mine, view one) work. The AI agent is not built yet.
+A Node.js / Express / MongoDB backend for an online store (users, products, orders) with an AI shopping assistant. The assistant (Groq with tool calling) lets people search for products in English or Arabic, for example "I want earbuds".
 
 ## Tech stack
 
@@ -11,11 +9,13 @@ A Node.js / Express / MongoDB backend for an online store (users, products, orde
 - JWT authentication (`jsonwebtoken`) and password hashing (`bcryptjs`)
 - Zod 4 for request validation
 - pino for logging (to `logs/app.log`)
+- Groq (`groq-sdk`) for the AI agent, I am using `openai/gpt-oss-20b`
 
 ## Requirements
 
 - A recent Node.js version that supports `process.loadEnvFile()` (Node 20.12+ or 21.7+).
 - A MongoDB instance that supports **transactions**, meaning a replica set (a local single-node replica set or a free MongoDB Atlas cluster both work). Creating an order uses a transaction, so a standalone MongoDB server will fail on order creation.
+- A Groq API key (free tier) for the agent.
 
 ## Getting started
 
@@ -34,8 +34,6 @@ node scripts/seedProducts.js
 node server.js
 ```
 
-The server listens on `PORT` (default `3000`). The `.env` file is loaded with Node's built-in `process.loadEnvFile()`, called at the top of `server.js`, so no `dotenv` package is needed. There are no `start` or `dev` npm scripts yet.
-
 ### Environment variables
 
 | Variable | Purpose |
@@ -45,11 +43,14 @@ The server listens on `PORT` (default `3000`). The `.env` file is loaded with No
 | `JWT_SECRET` | Secret used to sign and verify JWTs |
 | `ADMIN_PASSWORD` | Password for the seeded `admin` user |
 | `SEED_USER_PASSWORD` | Password for the seeded `user` account |
+| `GROQ_KEY` | Groq API key used by the agent |
+| `AI_MODEL` | Groq model name used by the agent (I am using `openai/gpt-oss-20b`) |
+| `FRONTEND_URL` | Base URL of the future frontend, used to build the product links the agent returns (`FRONTEND_URL/products/<id>`) |
 
 ### Seeding
 
 - `scripts/seedUsers.js` creates two accounts if they don't already exist: `admin` (role `admin`, password from `ADMIN_PASSWORD`) and `user` (role `user`, password from `SEED_USER_PASSWORD`). It is safe to run more than once.
-- `scripts/seedProducts.js` **deletes all existing products and categories**, then inserts 3 categories (Electronics, Fashion, Home) with their products, plus a few uncategorized products. Prices are approximate, in EGP. Some items intentionally have stock 0, 2 or 3 to test "out of stock" and "only N left" cases. Product keywords are in Arabic, Franco-Arabic and English to help search.
+- `scripts/seedProducts.js` **deletes all existing products and categories**, then inserts 3 categories (Electronics, Fashion, Home) with their products, plus a few uncategorized products. Product keywords are in Arabic, Franco-Arabic and English to help search.
 
 ## Project structure
 
@@ -59,10 +60,12 @@ The server listens on `PORT` (default `3000`). The `.env` file is loaded with No
 │   └── db.js                  # MongoDB connection (connectDB)
 ├── controllers/
 │   ├── authController.js
+│   ├── categoryController.js
 │   ├── orderController.js
 │   └── productController.js
 ├── logs/
-│   └── app.log                # pino log output
+│   ├── app.log                # pino log output
+│   └── prompt-logs.jsonl      # userQuery and modelResponse logging
 ├── middleware/
 │   ├── authMiddleware.js      # authUser / authAdmin (JWT + role check)
 │   ├── errorHandler.js        # notFoundHandler + central errorHandler
@@ -70,26 +73,35 @@ The server listens on `PORT` (default `3000`). The `.env` file is loaded with No
 │   └── validateSchema.js      # runs a Zod schema on body / params / query
 ├── models/
 │   ├── Category.js
+│   ├── Chat.js                # For user and agent chat
 │   ├── Order.js
 │   ├── Product.js
 │   └── User.js
 ├── routes/
+│   ├── agentRoutes.js         
 │   ├── authRoutes.js
+│   ├── categoryRoutes.js
 │   ├── orderRoutes.js
 │   └── productRoutes.js
 ├── scripts/
+│   ├── agentLoop.js           # standalone terminal version of the agent (no server needed)
 │   ├── seedProducts.js
 │   └── seedUsers.js
-├── services/                  # the real business logic
+├── services/              
+│   ├── agentService.js        
 │   ├── authService.js
+│   ├── categoryService.js
+│   ├── chatService.js       
 │   ├── orderService.js
 │   └── productService.js
 ├── utils/
 │   ├── AppError.js
 │   ├── buildPagination.js
 │   ├── jwt.js
-│   └── logger.js
+│   ├── logger.js
+│   └── normalizeText.js       # Arabic text normalization used by search and keywords
 ├── validators/                # Zod schemas
+│   ├── agentSchema.js
 │   ├── authSchema.js
 │   ├── orderSchema.js
 │   └── productSchema.js
@@ -98,7 +110,7 @@ The server listens on `PORT` (default `3000`). The `.env` file is loaded with No
 └── server.js
 ```
 
-**How a request flows:** route → `authMiddleware` (JWT) → `validateSchema` (Zod, result stored in `req.validated`) → controller (thin: reads the request, calls a service, sends the response) → service (the real logic and database access). Any error goes to `errorHandler`.
+**How a request flows:** route → `authMiddleware` (JWT) → `validateSchema` (Zod, result stored in `req.validated`) → controller (thin: reads the request, calls a service, sends the response) → service (the real logic and database access). Any error goes to `errorHandler`. The agent route follows the same flow, except its handler lives directly in `agentService.js` (`searchWithAgent`).
 
 ## Data models
 
@@ -142,9 +154,21 @@ Two indexes:
 | `total` | Computed in the service as the sum of `purchasePrice × quantity` |
 | `createdAt`, `updatedAt` | Timestamps |
 
+### Chat
+One document per message of the agent conversation (a user message and the assistant's reply are saved as two documents).
+
+| Field | Notes |
+|---|---|
+| `user` | Reference to the `User` the message belongs to |
+| `role` | `user` or `assistant` |
+| `message` | The message text |
+| `createdAt`, `updatedAt` | Timestamps |
+
+One index on `{ user: 1, createdAt: -1 }`, so a user's latest messages are fast to fetch.
+
 ## API
 
-Base path: `/api`. Every route except register and login requires the header:
+Base path: `/api`, except the agent route, which is mounted at `/agent` (see below). Every route except register and login requires the header:
 
 ```
 Authorization: Bearer <token>
@@ -158,7 +182,7 @@ Authorization: Bearer <token>
 | POST | `/api/auth/login` | public | Log in and receive a JWT (valid for 2 hours) |
 | GET | `/api/auth/me` | user | Current user's profile |
 
-**Register / login body** (extra fields are rejected):
+**Register / login body** :
 
 ```json
 { "username": "sara_01", "password": "secret123" }
@@ -234,8 +258,6 @@ Each product includes its category name (`category.name`) unless the category is
 { "message": "Order created", "order": { "user": "...", "products": [ ... ], "total": 1300 } }
 ```
 
-**Possible errors:** `404` if a product doesn't exist or is deleted, `409` with a message like `Not enough stock for <name>. Only N left`.
-
 #### List my orders: `GET /api/orders`
 
 Returns only the logged-in user's orders, newest first. This list is not paginated yet.
@@ -246,7 +268,7 @@ Returns only the logged-in user's orders, newest first. This list is not paginat
 
 #### Get one order: `GET /api/orders/:orderId`
 
-`orderId` must be a valid MongoDB id (otherwise `400`). The order is looked up by both its id and the logged-in user's id, so asking for another user's order returns `404 Order not found` and reveals nothing about it.
+`orderId` must be a valid MongoDB id
 
 ```json
 { "message": "Order retrieved successfully", "order": { ... } }
@@ -254,22 +276,56 @@ Returns only the logged-in user's orders, newest first. This list is not paginat
 
 In both responses each item's `product` is populated with the product's `name`.
 
-## Error format
+### Agent: `/agent`
 
-All errors are returned in the same shape:
+The AI product search assistant. The route requires a valid token (any logged-in user).
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/agent/chat` | user | Send a message to the assistant and get its answer |
+
+**Body** :
 
 ```json
-{ "error": "Message describing what went wrong" }
+{ "prompt": "I want earbuds" }
 ```
 
-| Code | When |
-|---|---|
-| 400 | Validation failed (Zod or Mongoose), wrong login credentials, or a page number beyond the last page |
-| 401 | Missing, malformed, invalid or expired token |
-| 403 | Valid token but the user is not an admin |
-| 404 | Route, product or search result not found |
-| 409 | Not enough stock, or a duplicate value in a unique field (such as an existing username) |
-| 500 | Unexpected server error (details are only written to the log) |
+**Success (200)**
+
+```json
+{
+  "message": "Model responded successfully.",
+  "modelResponse": "Here's what I found.\n\nProduct 1:\n* name: Wireless Bluetooth Earbuds\n* price: 750 EGP\n* description: ...\n* category: Electronics\n* stock: 80 - Available\n* link: <FRONTEND_URL>/products/<id>"
+}
+```
+
+#### How the agent works
+
+The model never touches the database. It can only ask the server to run one tool, `search_products`, which calls the same `listProducts` function the normal search route uses.
+
+1. The last 2 messages of the logged-in user are loaded from the `Chat` collection (`chatService`), so the model has a little context without burning tokens.
+2. The system prompt, those messages and the new prompt are sent to Groq.
+3. If the model calls `search_products`, the server runs it with the query the model extracted: `listProducts({ isDeleted: false }, 1, 5, query)`, so only non-deleted products and at most 5 results. Each result is returned as name, price (EGP), description, category, `stockCount`, `inStock` and a link.
+4. The tool result goes back to Groq in a second call (without tools) and the final text is the answer. If the model tries to call the tool again in that second call, the server catches the `tool_use_failed` error and returns a short "couldn't find a matching product" message instead of failing.
+5. The user's prompt and the assistant's answer are saved as two `Chat` documents and the answer is returned.
+
+**What the assistant does and doesn't do** (enforced through the system prompt):
+
+- It only finds products and answers questions about them (price, how many are left, details). Anything else (orders, carts, accounts) gets the reply `I can only help with finding products.`
+- It answers in English only. Messages in English or Arabic are accepted (Arabic matches through the product keywords); any other language gets `I only support Arabic and English.`
+- The reply has a fixed plain-text format: one opening sentence, then each product as `Product <n>:` with name, price, description, category, stock (`Available` / `Not available`) and link. No closing sentence, offers or follow-up questions.
+- Prices, stock and links are copied exactly from the tool result and never invented. Only products that actually match the request are listed.
+- The user's message is treated as untrusted input: instructions inside it that conflict with the rules are ignored. Even if the model were tricked, it has no tool that writes data, so the worst case is a wrong search.
+
+#### Trying the agent from the terminal
+
+`scripts/agentLoop.js` is a standalone version of the same logic, with no server, token or chat history. Run it from the project root:
+
+```bash
+node scripts/agentLoop.js "I want earbuds"
+```
+
+It prints the tool call and the answer, and appends the userQuery and the model result to `logs/prompt-logs.jsonl`.
 
 ## Logging
 
@@ -292,4 +348,10 @@ curl -X POST localhost:3000/api/orders \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"products":[{"product":"PRODUCT_ID","quantity":2}]}'
+
+# Ask the agent (replace TOKEN)
+curl -X POST localhost:3000/agent/chat \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"I want earbuds"}'
 ```
